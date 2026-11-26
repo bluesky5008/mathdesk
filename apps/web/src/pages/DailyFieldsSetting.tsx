@@ -4,20 +4,38 @@ import { useState, type FormEvent } from 'react'
 import { Button } from '../components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card'
 import { Input } from '../components/ui/input'
-import { DEFAULT_DAILY_FIELDS, fetchDailyFields, saveDailyFields, type DailyFieldsPayload } from '../api'
+import { DEFAULT_DAILY_FIELDS, fetchDailyFields, saveDailyFields, type DailyFields, type DailyFieldsPayload } from '../api'
 
 const LIMIT = 5
+
+// 선택지는 쉼표로 적는 글자 그대로 들고 있다가 저장할 때 목록으로 바꾼다(입력 중 쉼표가 지워지지 않게)
+type Row = { id?: string; label: string; options: string }
+type Form = { recheck: boolean; extra: Row[] }
+
+function toForm(fields: DailyFields): Form {
+  return { recheck: fields.recheck, extra: fields.extra.map((item) => ({ ...item, options: (item.options ?? []).join(', ') })) }
+}
+
+function toPayload(form: Form): DailyFieldsPayload {
+  return {
+    recheck: form.recheck,
+    extra: form.extra.map(({ options, ...item }) => {
+      const list = options.split(',').map((option) => option.trim()).filter(Boolean)
+      return list.length ? { ...item, options: list } : item
+    }),
+  }
+}
 
 // FR-50 — 학원마다 다른 일일 기록 항목. 재검사 표시 여부와 학생별 한 줄 추가 항목(원장 전용)
 export function DailyFieldsSetting() {
   const queryClient = useQueryClient()
   const stored = useQuery({ queryKey: ['daily-fields'], queryFn: fetchDailyFields })
-  const [edited, setEdited] = useState<DailyFieldsPayload | null>(null)
+  const [edited, setEdited] = useState<Form | null>(null)
   const [label, setLabel] = useState('')
-  const form: DailyFieldsPayload = edited ?? stored.data ?? DEFAULT_DAILY_FIELDS
+  const form: Form = edited ?? toForm(stored.data ?? DEFAULT_DAILY_FIELDS)
 
   const save = useMutation({
-    mutationFn: () => saveDailyFields(form),
+    mutationFn: () => saveDailyFields(toPayload(form)),
     onSuccess: () => {
       setEdited(null)
       void queryClient.invalidateQueries({ queryKey: ['daily-fields'] })
@@ -35,7 +53,7 @@ export function DailyFieldsSetting() {
 
   function add() {
     if (!label.trim()) return
-    setEdited({ ...form, extra: [...form.extra, { label: label.trim() }] })
+    setEdited({ ...form, extra: [...form.extra, { label: label.trim(), options: '' }] })
     setLabel('')
   }
 
@@ -59,7 +77,8 @@ export function DailyFieldsSetting() {
         <CardTitle>일일 기록 항목</CardTitle>
         <CardDescription>
           일일 입력 표, 학생별 정보와 그 이미지, 학생·학부모 화면, 알림문자에 함께 반영됩니다. 추가 항목은
-          학생마다 그날 한 줄(100자)로 적으며 학부모에게 보입니다.
+          학생마다 그날 한 줄(100자)로 적으며 학부모에게 보입니다. 선택지를 쉼표로 적으면(최대 10개, 각 10자)
+          일일 입력에서 그중 하나를 고르고, 비우면 직접 적습니다. 선택지를 바꿔도 이미 입력한 값은 그대로 남습니다.
         </CardDescription>
       </CardHeader>
       <CardContent className="pt-4">
@@ -90,6 +109,20 @@ export function DailyFieldsSetting() {
                       ...form,
                       extra: form.extra.map((other, at) =>
                         at === index ? { ...other, label: event.target.value } : other,
+                      ),
+                    })
+                  }
+                />
+                <Input
+                  aria-label={`${item.label} 선택지`}
+                  placeholder="선택지 (예: A, B, C)"
+                  className="w-48"
+                  value={item.options}
+                  onChange={(event) =>
+                    setEdited({
+                      ...form,
+                      extra: form.extra.map((other, at) =>
+                        at === index ? { ...other, options: event.target.value } : other,
                       ),
                     })
                   }

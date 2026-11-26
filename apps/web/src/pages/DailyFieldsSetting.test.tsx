@@ -72,3 +72,30 @@ it('stops adding at five fields', async () => {
   await screen.findByLabelText('항목 5 이름')
   expect(screen.getByRole('button', { name: '항목 추가' })).toBeDisabled()
 })
+
+// DCR-029 / AC-54 ⑦: 쉼표로 적은 선택지를 목록으로 보내고, 비우면 직접 입력 항목이 된다
+it('saves comma-separated options and clears them', async () => {
+  const calls = mount({
+    recheck: false,
+    extra: [
+      { id: 'x1', label: '수업태도', options: [] },
+      { id: 'x2', label: '준비물', options: ['O', 'X'] },
+    ],
+  })
+
+  const attitude = await screen.findByLabelText('수업태도 선택지')
+  expect(screen.getByLabelText('준비물 선택지')).toHaveValue('O, X')
+  await userEvent.type(attitude, 'A, B ,C,')
+  await userEvent.clear(screen.getByLabelText('준비물 선택지'))
+  await userEvent.click(screen.getByRole('button', { name: '일일 기록 항목 저장' }))
+
+  expect(calls).toEqual([
+    {
+      recheck: false,
+      extra: [
+        { id: 'x1', label: '수업태도', options: ['A', 'B', 'C'] },
+        { id: 'x2', label: '준비물' },
+      ],
+    },
+  ])
+})

@@ -33,10 +33,10 @@ def test_defaults_keep_the_recheck_and_have_no_extra_fields(api, klass):
 
 def test_director_saves_fields_and_ids_are_never_reused(api, klass):
     first = _attitude(api)
-    assert api.get(URL).json() == {"recheck": False, "extra": [{"id": first, "label": "수업태도"}]}
+    assert api.get(URL).json() == {"recheck": False, "extra": [{"id": first, "label": "수업태도", "options": []}]}
 
     renamed = api.put(URL, json={"recheck": False, "extra": [{"id": first, "label": "태도"}]}).json()
-    assert renamed["extra"] == [{"id": first, "label": "태도"}]
+    assert renamed["extra"] == [{"id": first, "label": "태도", "options": []}]
 
     api.put(URL, json={"recheck": True, "extra": []})
     again = api.put(URL, json={"recheck": True, "extra": [{"label": "수업태도"}]}).json()
@@ -77,14 +77,14 @@ def test_extra_values_are_saved_with_the_bulk_save_and_shown_in_history(api, kla
     assert saved.status_code == 200, saved.text
 
     body = _session(api, klass)
-    assert body["fields"] == {"recheck": False, "extra": [{"id": field, "label": "수업태도"}]}
+    assert body["fields"] == {"recheck": False, "extra": [{"id": field, "label": "수업태도", "options": []}]}
     assert body["records"][0]["extra"] == {field: "집중 좋음"}
     assert body["records"][1]["extra"] == {}
 
     history = api.get(
         "/api/daily/history", params={"class_id": klass["class_id"], "student_id": student_id, "to": DATE}
     ).json()
-    assert history["fields"]["extra"] == [{"id": field, "label": "수업태도"}]
+    assert history["fields"]["extra"] == [{"id": field, "label": "수업태도", "options": []}]
     assert history["rows"][0]["extra"] == {field: "집중 좋음"}
 
     # 다른 칸을 저장해도 지워지지 않고, 빈 값은 지운다
@@ -263,3 +263,61 @@ def test_portal_shows_extra_fields_with_values_and_hides_the_recheck(api, world_
     assert api.post("/api/auth/login", json={"login_id": "01098765432", "password": "parent-password-1"}).status_code == 200
 
     assert rows()[DATE]["recheck"] is None
+
+
+# ── 선택형 추가 항목(DCR-029, AC-54 ⑦) ───────────────────────────────
+
+
+def _graded(api, options=("A", "B", "C")):
+    saved = api.put(URL, json={"recheck": False, "extra": [{"label": "수업태도", "options": list(options)}]})
+    assert saved.status_code == 200, saved.text
+    return saved.json()["extra"][0]["id"]
+
+
+def test_director_saves_options_and_they_reach_the_daily_fields(api, klass):
+    field = _graded(api, (" A", "B ", "C"))
+
+    expected = [{"id": field, "label": "수업태도", "options": ["A", "B", "C"]}]
+    assert api.get(URL).json()["extra"] == expected
+    assert _session(api, klass)["fields"]["extra"] == expected
+
+
+def test_invalid_options_are_rejected(api, klass):
+    def put(options):
+        return api.put(URL, json={"recheck": True, "extra": [{"label": "태도", "options": options}]}).status_code
+
+    assert put([f"{n}" for n in range(11)]) == 422
+    assert put(["A", "A"]) == 422
+    assert put(["가" * 11]) == 422
+    assert put([" "]) == 422
+    assert put([f"{n}" for n in range(10)]) == 200
+
+
+def test_choice_values_must_be_one_of_the_options(api, klass):
+    field = _graded(api)
+    session_id = _session(api, klass)["session"]["id"]
+    student_id = klass["student_ids"][0]
+
+    def save(value):
+        return api.put(
+            f"/api/daily/{session_id}/records",
+            json={"records": [{"student_id": student_id, "extra": {field: value}}]},
+        ).status_code
+
+    assert save("D") == 422
+    assert save("B") == 200
+    assert _session(api, klass)["records"][0]["extra"] == {field: "B"}
+    assert save("") == 200
+    assert _session(api, klass)["records"][0]["extra"] == {}
+
+
+def test_changing_the_options_keeps_stored_values(api, klass):
+    field = _graded(api)
+    session_id = _session(api, klass)["session"]["id"]
+    api.put(
+        f"/api/daily/{session_id}/records",
+        json={"records": [{"student_id": klass["student_ids"][0], "extra": {field: "C"}}]},
+    )
+
+    api.put(URL, json={"recheck": False, "extra": [{"id": field, "label": "수업태도", "options": ["상", "중", "하"]}]})
+    assert _session(api, klass)["records"][0]["extra"] == {field: "C"}

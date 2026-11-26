@@ -11,7 +11,7 @@
 ## 요약
 
 - 목적: 저장소 전역의 ADR·DCR을 한곳에서 조망하고 다음 일련번호를 발행할 기준을 제공한다.
-- 현재 결론 또는 상태: ADR 17건과 DCR 28건이 모두 `approved`다(ADR-013은 결정 3만 ADR-015로 대체). 유효 기준선은 `v29`이며 마지막 발행 번호는 ADR-017, DCR-028.
+- 현재 결론 또는 상태: ADR 17건과 DCR 29건이 모두 `approved`다(ADR-013은 결정 3만 ADR-015로 대체). 유효 기준선은 `v30`이며 마지막 발행 번호는 ADR-017, DCR-029.
 - 다음 행동: 없음. 새 ADR·DCR이 생기면 이 등록부를 같은 변경에서 갱신한다.
 
 ## 문서 연결
@@ -70,11 +70,12 @@
 | DCR-026 | dcr | 형제 연결 확인과 같은 학부모 번호 안내 | approved | 2026-10-11 | [work/20260922-mathdesk-baseline/DCR-026](./work/20260922-mathdesk-baseline/DCR-026-형제-연결-확인과-같은-학부모-번호-안내.md) | DCR-024 보강, FR-48 상세·FR-06, AC-50 ④·AC-53, 기준선 v27 |
 | DCR-027 | dcr | 배포 파이프라인 — CI 이미지와 Actions 승격 | approved | 2026-10-17 | [work/20260922-mathdesk-baseline/DCR-027](./work/20260922-mathdesk-baseline/DCR-027-배포-파이프라인-CI-이미지와-Actions-승격.md) | ADR-015, DES-25·전환 절차 개정, 요구사항 변경 없음, 기준선 v28 |
 | DCR-028 | dcr | 일일 기록 항목의 학원별 구성 | approved | 2026-11-12 | [work/20260922-mathdesk-baseline/DCR-028](./work/20260922-mathdesk-baseline/DCR-028-일일-기록-항목의-학원별-구성.md) | ADR-017, FR-50·AC-54·DES-27 신설, 기준선 v29 |
+| DCR-029 | dcr | 일일 기록 추가 항목의 선택형 | approved | 2026-11-26 | [work/20260922-mathdesk-baseline/DCR-029](./work/20260922-mathdesk-baseline/DCR-029-추가-항목의-선택형.md) | DCR-028 보강, FR-50·AC-54·DES-27 보강, 기준선 v30 |
 
 ## 번호 발행 규칙
 
 - ADR·DCR 번호는 저장소 전역 일련번호다. 새 번호는 이 등록부의 마지막 번호 다음 번호로 발행한다.
-- 다음 ADR 번호: `ADR-018`. 다음 DCR 번호: `DCR-029`.
+- 다음 ADR 번호: `ADR-018`. 다음 DCR 번호: `DCR-030`.
 - 개별 ADR·DCR 파일이 정본이며 이 등록부는 목록이다. 불일치하면 파일에 맞춰 등록부를 수정한다.
 
 ## 아웃라인 결정 항목과의 대응

@@ -259,8 +259,9 @@ export type Recheck = {
 }
 
 /** 학원이 정한 일일 기록 항목(FR-50). 응답에 없으면 현행 화면(재검사 표시, 추가 항목 없음) */
-export type DailyFields = { recheck: boolean; extra: { id: string; label: string }[] }
-export type DailyFieldsPayload = { recheck: boolean; extra: { id?: string; label: string }[] }
+// options가 있으면 그중 하나를 고르는 항목(DCR-029), 없으면 한 줄 텍스트
+export type DailyFields = { recheck: boolean; extra: { id: string; label: string; options?: string[] }[] }
+export type DailyFieldsPayload = { recheck: boolean; extra: { id?: string; label: string; options?: string[] }[] }
 export const DEFAULT_DAILY_FIELDS: DailyFields = { recheck: true, extra: [] }
 
 export function fetchDailyFields(): Promise<DailyFields> {

@@ -319,6 +319,24 @@ it('replaces the recheck column with the campus extra field and saves it with th
   ])
 })
 
+// DCR-029 / AC-54 ⑦: 선택지가 있는 항목은 드롭다운. 목록에 없는 기존 값도 현재 값으로 남는다
+it('picks a choice field from a dropdown and keeps an old value outside the options', async () => {
+  daily.fields = { recheck: false, extra: [{ id: 'x1', label: '수업태도', options: ['A', 'B', 'C'] }] }
+  daily.records[2].extra = { x1: '집중 좋음' }
+  renderPage()
+
+  const first = await screen.findByRole('combobox', { name: '학생1 수업태도' })
+  expect([...(first as HTMLSelectElement).options].map((option) => option.value)).toEqual(['', 'A', 'B', 'C'])
+  expect(screen.getByRole('combobox', { name: '학생3 수업태도' })).toHaveValue('집중 좋음')
+
+  await userEvent.selectOptions(first, 'B')
+  await userEvent.click(screen.getByRole('button', { name: '표 저장' }))
+
+  expect(calls).toEqual([
+    { url: '/api/daily/9/records', body: { records: [{ student_id: 1, extra: { x1: 'B' } }] } },
+  ])
+})
+
 // AC-54 ①: 설정이 없는 학원은 열이 그대로다
 it('keeps the current columns without campus settings', async () => {
   renderPage()

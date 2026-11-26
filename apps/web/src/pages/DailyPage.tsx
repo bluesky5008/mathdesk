@@ -6,6 +6,7 @@ import { Button } from '../components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import { Field } from '../components/ui/field'
 import { Input } from '../components/ui/input'
+import { Select } from '../components/ui/select'
 import { KeyboardGrid } from '../components/ui/keyboard-grid'
 import { Stat } from '../components/ui/stat'
 import { Textarea } from '../components/ui/textarea'
@@ -218,14 +219,13 @@ export function DailyPage() {
                     {/* 학원이 정한 추가 항목 — 코멘트처럼 [표 저장]으로 저장한다(FR-50) */}
                     {fields.extra.map((item) => (
                       <TableCell key={item.id}>
-                        <Input
-                          aria-label={`${record.name} ${item.label}`}
-                          maxLength={100}
-                          className="h-7 min-w-40"
+                        <ExtraInput
+                          label={`${record.name} ${item.label}`}
+                          options={item.options}
                           value={drafts[record.student_id]?.extra?.[item.id] ?? record.extra?.[item.id] ?? ''}
-                          onChange={(event) =>
+                          onChange={(value) =>
                             patch(record.student_id, {
-                              extra: { ...drafts[record.student_id]?.extra, [item.id]: event.target.value },
+                              extra: { ...drafts[record.student_id]?.extra, [item.id]: value },
                             })
                           }
                         />
@@ -369,5 +369,40 @@ export function DailyPage() {
         </CardContent>
       </Card>
     </>
+  )
+}
+
+// 선택지가 있으면 드롭다운(DCR-029). 선택지에서 빠진 기존 값도 목록에 남겨 저장 때 사라지지 않게 한다
+function ExtraInput({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string
+  options?: string[]
+  value: string
+  onChange: (value: string) => void
+}) {
+  if (!options?.length) {
+    return (
+      <Input
+        aria-label={label}
+        maxLength={100}
+        className="h-7 min-w-40"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    )
+  }
+  return (
+    <Select aria-label={label} className="h-7 min-w-16" value={value} onChange={(event) => onChange(event.target.value)}>
+      <option value="" />
+      {(value && !options.includes(value) ? [...options, value] : options).map((option) => (
+        <option key={option} value={option}>
+          {option}
+        </option>
+      ))}
+    </Select>
   )
 }
