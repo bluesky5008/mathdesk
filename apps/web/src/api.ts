@@ -1009,3 +1009,63 @@ export function fetchPortalConsults(studentId: number): Promise<PortalConsult[]>
 export function fetchPortalMessages(studentId: number): Promise<PortalMessage[]> {
   return request<PortalMessage[]>(`/portal/students/${studentId}/messages`)
 }
+
+// ── 공지 문자(FR-51, DCR-032) ─────────────────────────────────────────
+
+export type NoticeScope = 'class' | 'campus' | 'custom'
+export type TypedNumber = { phone: string; name?: string | null }
+export type NoticePayload = {
+  scope: NoticeScope
+  class_ids: number[]
+  student_ids: number[]
+  phones: TypedNumber[]
+  kinds: string[]
+  body: string
+}
+export type NoticePlan = { total: number; duplicates: number; no_contact: string[]; channel: string; sample: string }
+export type NoticeCounts = { total: number; sent: number; failed: number; test: number }
+export type Notice = {
+  id: number
+  created_at: string
+  author: string
+  scope: NoticeScope
+  scope_label: string
+  body: string
+  counts: NoticeCounts
+  task_id: number | null
+}
+export type NoticeResult = {
+  name: string | null
+  kind: string
+  phone: string
+  status: string
+  channel: string | null
+  error: string | null
+}
+export type NoticeDetail = Notice & { results: NoticeResult[] }
+
+export function previewNotice(payload: NoticePayload): Promise<NoticePlan> {
+  return request<NoticePlan>('/notices/preview', { method: 'POST', body: JSON.stringify(payload) })
+}
+
+export function sendNotice(payload: NoticePayload): Promise<{ notice_id: number; task_id: number }> {
+  return request('/notices', { method: 'POST', body: JSON.stringify(payload) })
+}
+
+export function fetchNotices(): Promise<Notice[]> {
+  return request<Notice[]>('/notices')
+}
+
+export function fetchNotice(id: number): Promise<NoticeDetail> {
+  return request<NoticeDetail>(`/notices/${id}`)
+}
+
+export function retryNotice(id: number): Promise<{ notice_id: number; task_id: number }> {
+  return request(`/notices/${id}/retry`, { method: 'POST' })
+}
+
+export type MessageBalance = { mode: string; sms: number | null; lms: number | null; mms: number | null }
+
+export function fetchMessageBalance(): Promise<MessageBalance> {
+  return request<MessageBalance>('/messages/balance')
+}

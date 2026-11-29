@@ -24,7 +24,7 @@ from .masterdata import (
     School,
     Student,
 )
-from .messaging import GradeComment, MessageLog, MessageTemplate
+from .messaging import GradeComment, MessageLog, MessageTemplate, Notice
 from .system import AuditLog, BackgroundTask, IntegrationSetting, LlmCallLog, StoredFile
 
 __all__ = [
@@ -54,6 +54,7 @@ __all__ = [
     "LlmCallLog",
     "MessageLog",
     "MessageTemplate",
+    "Notice",
     "OmrScan",
     "School",
     "Student",

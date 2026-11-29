@@ -87,3 +87,14 @@ def test_message_log_has_a_session_column(empty_database, column_names, alembic)
 
     alembic(empty_database, "downgrade", "e6c0a4b8d2f5")  # session_id 리비전 바로 앞
     assert "session_id" not in column_names("message_log")
+
+
+def test_notice_table_and_message_log_link(empty_database, column_names, alembic):
+    """DCR-032 — 공지 보관 표와 message_log.notice_id. 다운그레이드하면 사라진다."""
+    alembic(empty_database, "upgrade", "head")
+    assert {"id", "campus_id", "author_id", "scope", "detail", "kinds", "body", "created_at"} <= column_names("notice")
+    assert "notice_id" in column_names("message_log")
+
+    alembic(empty_database, "downgrade", "a8e2b6d0f4c7")  # notice 리비전 바로 앞
+    assert column_names("notice") == set()
+    assert "notice_id" not in column_names("message_log")

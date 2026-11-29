@@ -19,6 +19,7 @@ from .exams import router as exams_router
 from .files import router as files_router
 from .masterdata import router as masterdata_router
 from .messaging import router as messaging_router
+from .notices import router as notices_router
 from .omr import router as omr_router
 from .omr_review import router as omr_review_router
 from .omr_scoring import router as omr_scoring_router
@@ -94,6 +95,7 @@ def create_app(web_dist: Path | str | None = None) -> FastAPI:
     app.include_router(daily_settings_router)
     app.include_router(stats_router)
     app.include_router(messaging_router)
+    app.include_router(notices_router)
     app.include_router(files_router)
     app.include_router(exams_router)
     app.include_router(omr_router)

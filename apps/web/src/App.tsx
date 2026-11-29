@@ -12,6 +12,8 @@ import { DailyPage } from './pages/DailyPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { ExamsPage } from './pages/ExamsPage'
 import { MessagesPage } from './pages/MessagesPage'
+import { MessagesLayout } from './pages/MessagesLayout'
+import { NoticePage } from './pages/NoticePage'
 import { SchoolsPage } from './pages/SchoolsPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { StudentDailyPage } from './pages/StudentDailyPage'
@@ -94,7 +96,10 @@ export function App() {
         />
         <Route path="/timetable" element={<TimetablePage isDirector={user.role === 'director'} />} />
         <Route path="/exams" element={<ExamsPage />} />
-        <Route path="/messages" element={<MessagesPage />} />
+        <Route path="/messages" element={<MessagesLayout />}>
+          <Route index element={<MessagesPage />} />
+          <Route path="notice" element={<NoticePage isDirector={user.role === 'director'} userId={user.id} />} />
+        </Route>
         <Route
           path="/settings"
           element={

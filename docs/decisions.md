@@ -11,7 +11,7 @@
 ## 요약
 
 - 목적: 저장소 전역의 ADR·DCR을 한곳에서 조망하고 다음 일련번호를 발행할 기준을 제공한다.
-- 현재 결론 또는 상태: ADR 17건과 DCR 31건이 모두 `approved`다(ADR-013은 결정 3만 ADR-015로 대체). 유효 기준선은 `v32`이며 마지막 발행 번호는 ADR-017, DCR-031.
+- 현재 결론 또는 상태: ADR 17건과 DCR 32건이 모두 `approved`다(ADR-013은 결정 3만 ADR-015로 대체). 유효 기준선은 `v33`이며 마지막 발행 번호는 ADR-017, DCR-032.
 - 다음 행동: 없음. 새 ADR·DCR이 생기면 이 등록부를 같은 변경에서 갱신한다.
 
 ## 문서 연결
@@ -73,11 +73,12 @@
 | DCR-029 | dcr | 일일 기록 추가 항목의 선택형 | approved | 2026-11-26 | [work/20260922-mathdesk-baseline/DCR-029](./work/20260922-mathdesk-baseline/DCR-029-추가-항목의-선택형.md) | DCR-028 보강, FR-50·AC-54·DES-27 보강, 기준선 v30 |
 | DCR-030 | dcr | 선택형 추가 항목의 기본값 | approved | 2026-11-29 | [work/20260922-mathdesk-baseline/DCR-030](./work/20260922-mathdesk-baseline/DCR-030-선택형-항목의-기본값.md) | DCR-029 보강, FR-50·AC-54·DES-27 보강, 기준선 v31 |
 | DCR-031 | dcr | 선택형 항목의 버튼 입력과 과제피드백 등급의 학원별 구성 | approved | 2026-11-29 | [work/20260922-mathdesk-baseline/DCR-031](./work/20260922-mathdesk-baseline/DCR-031-선택형-항목의-버튼-입력.md) | DCR-029·030 보강, ADR-017, FR-50·AC-54 ⑦⑧⑨·DES-27, 기준선 v32 |
+| DCR-032 | dcr | 공지 문자 발송 | approved | 2026-11-30 | [work/20260922-mathdesk-baseline/DCR-032](./work/20260922-mathdesk-baseline/DCR-032-공지-문자-발송.md) | DCR-023 재사용, FR-51·AC-55·DES-28 신설, FR-49 보강, 기준선 v33 |
 
 ## 번호 발행 규칙
 
 - ADR·DCR 번호는 저장소 전역 일련번호다. 새 번호는 이 등록부의 마지막 번호 다음 번호로 발행한다.
-- 다음 ADR 번호: `ADR-018`. 다음 DCR 번호: `DCR-032`.
+- 다음 ADR 번호: `ADR-018`. 다음 DCR 번호: `DCR-033`.
 - 개별 ADR·DCR 파일이 정본이며 이 등록부는 목록이다. 불일치하면 파일에 맞춰 등록부를 수정한다.
 
 ## 아웃라인 결정 항목과의 대응
