@@ -337,6 +337,20 @@ it('picks a choice field from a dropdown and keeps an old value outside the opti
   ])
 })
 
+// DCR-030 / AC-54 ⑧: 출석 학생의 빈 선택형 칸은 첫 선택지로 보이고 빈칸이 없다. 미확인·결석은 빈칸
+it('shows the first option for attending students and keeps blanks for the others', async () => {
+  daily.fields = { recheck: false, extra: [{ id: 'x1', label: '수업태도', options: ['A', 'B', 'C'] }] }
+  daily.records[0].attendance_status = 'late'
+  renderPage()
+
+  const late = await screen.findByRole('combobox', { name: '학생1 수업태도' })
+  expect(late).toHaveValue('A')
+  expect([...(late as HTMLSelectElement).options].map((option) => option.value)).toEqual(['A', 'B', 'C'])
+  const unchecked = screen.getByRole('combobox', { name: '학생2 수업태도' })
+  expect(unchecked).toHaveValue('')
+  expect([...(unchecked as HTMLSelectElement).options].map((option) => option.value)).toEqual(['', 'A', 'B', 'C'])
+})
+
 // AC-54 ①: 설정이 없는 학원은 열이 그대로다
 it('keeps the current columns without campus settings', async () => {
   renderPage()

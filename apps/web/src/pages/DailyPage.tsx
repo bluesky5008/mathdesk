@@ -222,6 +222,7 @@ export function DailyPage() {
                         <ExtraInput
                           label={`${record.name} ${item.label}`}
                           options={item.options}
+                          attending={ATTENDING.includes(String(valueOf(record, 'attendance_status')))}
                           value={drafts[record.student_id]?.extra?.[item.id] ?? record.extra?.[item.id] ?? ''}
                           onChange={(value) =>
                             patch(record.student_id, {
@@ -372,15 +373,20 @@ export function DailyPage() {
   )
 }
 
-// 선택지가 있으면 드롭다운(DCR-029). 선택지에서 빠진 기존 값도 목록에 남겨 저장 때 사라지지 않게 한다
+const ATTENDING = ['present', 'late', 'early_leave']
+
+// 선택지가 있으면 드롭다운(DCR-029). 선택지에서 빠진 기존 값도 목록에 남겨 저장 때 사라지지 않게 한다.
+// 출석 학생은 빈칸 없이 첫 선택지가 기본값 — 저장하면 서버가 같은 값으로 채운다(DCR-030)
 function ExtraInput({
   label,
   options,
+  attending,
   value,
   onChange,
 }: {
   label: string
   options?: string[]
+  attending: boolean
   value: string
   onChange: (value: string) => void
 }) {
@@ -396,8 +402,13 @@ function ExtraInput({
     )
   }
   return (
-    <Select aria-label={label} className="h-7 min-w-16" value={value} onChange={(event) => onChange(event.target.value)}>
-      <option value="" />
+    <Select
+      aria-label={label}
+      className="h-7 min-w-16"
+      value={value || (attending ? options[0] : '')}
+      onChange={(event) => onChange(event.target.value)}
+    >
+      {!attending && <option value="" />}
       {(value && !options.includes(value) ? [...options, value] : options).map((option) => (
         <option key={option} value={option}>
           {option}

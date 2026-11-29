@@ -321,3 +321,58 @@ def test_changing_the_options_keeps_stored_values(api, klass):
 
     api.put(URL, json={"recheck": False, "extra": [{"id": field, "label": "수업태도", "options": ["상", "중", "하"]}]})
     assert _session(api, klass)["records"][0]["extra"] == {field: "C"}
+
+
+# ── 선택형 항목의 기본값(DCR-030, AC-54 ⑧) ────────────────────────────
+
+
+def test_attending_students_get_the_first_option_when_left_blank(api, klass):
+    field = _graded(api)
+    text = api.put(URL, json={"recheck": False, "extra": [
+        {"id": field, "label": "수업태도", "options": ["A", "B", "C"]}, {"label": "메모"},
+    ]}).json()["extra"][1]["id"]
+    session_id = _session(api, klass)["session"]["id"]
+    present, absent, unchecked = klass["student_ids"][:3]
+
+    saved = api.put(f"/api/daily/{session_id}/records", json={"records": [
+        {"student_id": present, "attendance_status": "late"},
+        {"student_id": absent, "attendance_status": "absent"},
+        {"student_id": unchecked, "comment": "메모만"},
+    ]})
+    assert saved.status_code == 200, saved.text
+
+    extra = {row["student_id"]: row["extra"] for row in _session(api, klass)["records"]}
+    assert extra[present] == {field: "A"}  # 텍스트 항목(메모)은 채우지 않는다
+    assert text not in extra[present]
+    assert extra[absent] == {} and extra[unchecked] == {}
+
+    preview = api.get("/api/messages/preview", params={"session_id": session_id, "student_id": present}).json()["body"]
+    assert "■ 수업태도\nA" in preview
+
+
+def test_a_chosen_option_is_kept_and_blank_falls_back_to_the_default(api, klass):
+    field = _graded(api)
+    session_id = _session(api, klass)["session"]["id"]
+    student_id = klass["student_ids"][0]
+
+    def save(**record):
+        api.put(f"/api/daily/{session_id}/records", json={"records": [{"student_id": student_id, **record}]})
+        return _session(api, klass)["records"][0]["extra"]
+
+    assert save(attendance_status="present", extra={field: "B"}) == {field: "B"}
+    assert save(comment="다른 칸") == {field: "B"}
+    assert save(extra={field: ""}) == {field: "A"}
+    assert save(attendance_status="absent") == {field: "A"}  # 결석으로 바꿔도 지우지 않는다
+    assert save(extra={field: ""}) == {}
+
+
+def test_the_default_is_not_applied_to_records_that_are_not_saved_again(api, klass):
+    student_id = klass["student_ids"][0]
+    earlier = _session(api, klass, EARLIER)["session"]["id"]
+    api.put(f"/api/daily/{earlier}/records", json={"records": [{"student_id": student_id, "attendance_status": "present"}]})
+
+    field = _graded(api)
+
+    assert _session(api, klass, EARLIER)["records"][0]["extra"] == {}
+    api.put(f"/api/daily/{earlier}/records", json={"records": [{"student_id": student_id, "comment": "다시 저장"}]})
+    assert _session(api, klass, EARLIER)["records"][0]["extra"] == {field: "A"}

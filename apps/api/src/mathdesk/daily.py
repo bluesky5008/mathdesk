@@ -507,9 +507,11 @@ async def save_records(
         record = await _record_for(session, row.id, item.student_id)
         for field, value in fields.items():
             setattr(record, field, value)
-        if extra:
-            merged = {**(record.extra or {}), **extra}
-            record.extra = {key: value for key, value in merged.items() if value}
+        merged = {**(record.extra or {}), **extra}
+        if record.attendance_status in ATTENDING:
+            # 출석한 학생의 빈 선택형 항목은 첫 선택지가 기본값이다(DCR-030). 결석·미확인은 비워 둔다
+            merged |= {key: options[0] for key, options in known.items() if options and not merged.get(key)}
+        record.extra = {key: value for key, value in merged.items() if value}
 
     await session.commit()
     klass = await session.get(Klass, row.class_id)
