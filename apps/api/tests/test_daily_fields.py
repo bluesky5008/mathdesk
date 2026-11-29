@@ -10,6 +10,7 @@ from test_portal import portal, world_with_records  # noqa: F401 — 포털 준�
 DATE = "2026-09-18"
 EARLIER = "2026-09-16"
 URL = "/api/settings/daily-fields"
+ALL_GRADES = ["A+", "A", "B", "C", "D", "F"]
 
 
 def _session(api, klass, on=DATE):
@@ -27,13 +28,14 @@ def _attitude(api, recheck=False):
 
 
 def test_defaults_keep_the_recheck_and_have_no_extra_fields(api, klass):
-    assert api.get(URL).json() == {"recheck": True, "extra": []}
-    assert _session(api, klass)["fields"] == {"recheck": True, "extra": []}
+    default = {"recheck": True, "extra": [], "grades": ALL_GRADES}
+    assert api.get(URL).json() == default
+    assert _session(api, klass)["fields"] == default
 
 
 def test_director_saves_fields_and_ids_are_never_reused(api, klass):
     first = _attitude(api)
-    assert api.get(URL).json() == {"recheck": False, "extra": [{"id": first, "label": "수업태도", "options": []}]}
+    assert api.get(URL).json()["extra"] == [{"id": first, "label": "수업태도", "options": []}]
 
     renamed = api.put(URL, json={"recheck": False, "extra": [{"id": first, "label": "태도"}]}).json()
     assert renamed["extra"] == [{"id": first, "label": "태도", "options": []}]
@@ -77,7 +79,8 @@ def test_extra_values_are_saved_with_the_bulk_save_and_shown_in_history(api, kla
     assert saved.status_code == 200, saved.text
 
     body = _session(api, klass)
-    assert body["fields"] == {"recheck": False, "extra": [{"id": field, "label": "수업태도", "options": []}]}
+    assert body["fields"]["extra"] == [{"id": field, "label": "수업태도", "options": []}]
+    assert body["fields"]["recheck"] is False
     assert body["records"][0]["extra"] == {field: "집중 좋음"}
     assert body["records"][1]["extra"] == {}
 
@@ -286,11 +289,11 @@ def test_invalid_options_are_rejected(api, klass):
     def put(options):
         return api.put(URL, json={"recheck": True, "extra": [{"label": "태도", "options": options}]}).status_code
 
-    assert put([f"{n}" for n in range(11)]) == 422
+    assert put([f"{n}" for n in range(4)]) == 422
     assert put(["A", "A"]) == 422
     assert put(["가" * 11]) == 422
     assert put([" "]) == 422
-    assert put([f"{n}" for n in range(10)]) == 200
+    assert put(["A", "B", "F"]) == 200
 
 
 def test_choice_values_must_be_one_of_the_options(api, klass):
@@ -376,3 +379,43 @@ def test_the_default_is_not_applied_to_records_that_are_not_saved_again(api, kla
     assert _session(api, klass, EARLIER)["records"][0]["extra"] == {}
     api.put(f"/api/daily/{earlier}/records", json={"records": [{"student_id": student_id, "comment": "다시 저장"}]})
     assert _session(api, klass, EARLIER)["records"][0]["extra"] == {field: "A"}
+
+
+# ── 과제피드백 등급의 학원별 구성(DCR-031, AC-54 ⑨) ──────────────────
+
+
+def test_director_picks_homework_grades_in_the_fixed_order(api, klass):
+    saved = api.put(URL, json={"recheck": False, "extra": [], "grades": ["F", "A", "B"]})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["grades"] == ["A", "B", "F"]
+    assert _session(api, klass)["fields"]["grades"] == ["A", "B", "F"]
+
+    def put(grades):
+        return api.put(URL, json={"recheck": False, "extra": [], "grades": grades}).status_code
+
+    assert put([]) == 422
+    assert put(["A", "E"]) == 422
+    assert put(["A", "A"]) == 422
+
+
+def test_unpicked_grades_are_rejected_but_stored_ones_stay(api, klass):
+    session_id = _session(api, klass)["session"]["id"]
+    student_id = klass["student_ids"][0]
+
+    def save(grade):
+        return api.put(
+            f"/api/daily/{session_id}/records",
+            json={"records": [{"student_id": student_id, "homework_grade": grade}]},
+        ).status_code
+
+    assert save("C") == 200
+    api.put(URL, json={"recheck": True, "extra": [], "grades": ["A", "B", "F"]})
+
+    assert _session(api, klass)["records"][0]["homework_grade"] == "C"
+    history = api.get(
+        "/api/daily/history", params={"class_id": klass["class_id"], "student_id": student_id, "to": DATE}
+    ).json()
+    assert history["rows"][0]["homework_grade"] == "C"
+    assert save("D") == 422
+    assert save("F") == 200
+    assert save(None) == 200

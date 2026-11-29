@@ -6,7 +6,6 @@ import { Button } from '../components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import { Field } from '../components/ui/field'
 import { Input } from '../components/ui/input'
-import { Select } from '../components/ui/select'
 import { KeyboardGrid } from '../components/ui/keyboard-grid'
 import { Stat } from '../components/ui/stat'
 import { Textarea } from '../components/ui/textarea'
@@ -21,6 +20,7 @@ import {
 import { Toggle } from '../components/ui/toggle'
 import {
   DEFAULT_DAILY_FIELDS,
+  HOMEWORK_GRADES,
   fetchDaily,
   saveDailyNotes,
   saveDailyRecords,
@@ -32,7 +32,6 @@ import {
 } from '../api'
 import { EmptyRosterNotice, useDailySelection } from './DailyLayout'
 
-const GRADES = ['A+', 'A', 'B', 'C', 'D', 'F']
 const PERIODS = [1, 2, 3, 4]
 const NOTE_FIELDS = [
   ['homework', '오늘의 과제'],
@@ -233,8 +232,8 @@ export function DailyPage() {
                       </TableCell>
                     ))}
                     <TableCell>
-                      <div className="flex gap-1">
-                        {GRADES.map((grade) => (
+                      <div role="group" aria-label={`${record.name} 과제피드백`} className="flex gap-1">
+                        {withCurrent(fields.grades ?? HOMEWORK_GRADES, valueOf(record, 'homework_grade')).map((grade) => (
                           <Toggle
                             key={grade}
                             pressed={valueOf(record, 'homework_grade') === grade}
@@ -375,8 +374,13 @@ export function DailyPage() {
 
 const ATTENDING = ['present', 'late', 'early_leave']
 
-// 선택지가 있으면 드롭다운(DCR-029). 선택지에서 빠진 기존 값도 목록에 남겨 저장 때 사라지지 않게 한다.
-// 출석 학생은 빈칸 없이 첫 선택지가 기본값 — 저장하면 서버가 같은 값으로 채운다(DCR-030)
+// 고를 수 있는 값 + 목록에서 빠진 현재 값(지난 기록을 지우지 않고 보여 준다)
+function withCurrent(choices: string[], current: unknown): string[] {
+  return typeof current === 'string' && current && !choices.includes(current) ? [...choices, current] : choices
+}
+
+// 선택지가 있으면 과제피드백처럼 한 번 눌러 고른다(DCR-031). 선택지에서 빠진 기존 값도 눌린 버튼으로 남긴다.
+// 출석 학생은 첫 선택지가 기본값이고 풀리지 않는다 — 저장하면 서버가 같은 값으로 채운다(DCR-030)
 function ExtraInput({
   label,
   options,
@@ -401,19 +405,19 @@ function ExtraInput({
       />
     )
   }
+  const selected = value || (attending ? options[0] : '')
   return (
-    <Select
-      aria-label={label}
-      className="h-7 min-w-16"
-      value={value || (attending ? options[0] : '')}
-      onChange={(event) => onChange(event.target.value)}
-    >
-      {!attending && <option value="" />}
-      {(value && !options.includes(value) ? [...options, value] : options).map((option) => (
-        <option key={option} value={option}>
+    <div role="group" aria-label={label} className="flex gap-1">
+      {withCurrent(options, selected).map((option) => (
+        <Toggle
+          key={option}
+          pressed={selected === option}
+          className="min-w-9 px-2"
+          onClick={() => onChange(selected === option && !attending ? '' : option)}
+        >
           {option}
-        </option>
+        </Toggle>
       ))}
-    </Select>
+    </div>
   )
 }

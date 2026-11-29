@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 
@@ -7,6 +7,8 @@ import type { DailyFields } from '../api'
 import { DailyFieldsSetting } from './DailyFieldsSetting'
 
 afterEach(() => vi.unstubAllGlobals())
+
+const ALL = ['A+', 'A', 'B', 'C', 'D', 'F']
 
 function mount(fields: DailyFields = { recheck: true, extra: [] }) {
   const calls: unknown[] = []
@@ -40,7 +42,7 @@ it('turns the recheck off and adds a field', async () => {
   await userEvent.click(screen.getByRole('button', { name: '항목 추가' }))
   await userEvent.click(screen.getByRole('button', { name: '일일 기록 항목 저장' }))
 
-  expect(calls).toEqual([{ recheck: false, extra: [{ label: '수업태도' }] }])
+  expect(calls).toEqual([{ recheck: false, extra: [{ label: '수업태도' }], grades: ALL }])
   expect(await screen.findByRole('status')).toHaveTextContent('저장했습니다')
 })
 
@@ -63,7 +65,7 @@ it('renames a field keeping its id and deletes one after confirming', async () =
   await userEvent.click(screen.getByRole('button', { name: '일일 기록 항목 저장' }))
 
   expect(confirm).toHaveBeenCalledWith(expect.stringContaining('준비물'))
-  expect(calls).toEqual([{ recheck: false, extra: [{ id: 'x1', label: '태도' }] }])
+  expect(calls).toEqual([{ recheck: false, extra: [{ id: 'x1', label: '태도' }], grades: ALL }])
 })
 
 it('stops adding at five fields', async () => {
@@ -96,6 +98,26 @@ it('saves comma-separated options and clears them', async () => {
         { id: 'x1', label: '수업태도', options: ['A', 'B', 'C'] },
         { id: 'x2', label: '준비물' },
       ],
+      grades: ALL,
     },
   ])
+})
+
+// DCR-031 / AC-54 ⑨: 과제피드백 등급을 고른다. 최소 한 개는 남는다
+it('picks the homework grades and keeps at least one', async () => {
+  const calls = mount({ recheck: true, extra: [], grades: ['A', 'B', 'F'] })
+
+  await waitFor(() => expect(screen.getByRole('checkbox', { name: '과제피드백 C' })).not.toBeChecked())
+  expect(screen.getByRole('checkbox', { name: '과제피드백 A' })).toBeChecked()
+  await userEvent.click(screen.getByRole('checkbox', { name: '과제피드백 A+' }))
+  await userEvent.click(screen.getByRole('checkbox', { name: '과제피드백 B' }))
+  await userEvent.click(screen.getByRole('button', { name: '일일 기록 항목 저장' }))
+
+  expect(calls).toEqual([{ recheck: true, extra: [], grades: ['A+', 'A', 'F'] }])
+})
+
+it('does not let the last homework grade be unchecked', async () => {
+  mount({ recheck: true, extra: [], grades: ['F'] })
+
+  await waitFor(() => expect(screen.getByRole('checkbox', { name: '과제피드백 F' })).toBeDisabled())
 })

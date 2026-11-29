@@ -319,17 +319,20 @@ it('replaces the recheck column with the campus extra field and saves it with th
   ])
 })
 
-// DCR-029 / AC-54 ⑦: 선택지가 있는 항목은 드롭다운. 목록에 없는 기존 값도 현재 값으로 남는다
-it('picks a choice field from a dropdown and keeps an old value outside the options', async () => {
+// DCR-029·031 / AC-54 ⑦: 선택형 항목은 버튼으로 한 번에 고른다. 목록에 없는 기존 값도 눌린 버튼으로 남는다
+it('picks a choice field with one click and keeps an old value outside the options', async () => {
   daily.fields = { recheck: false, extra: [{ id: 'x1', label: '수업태도', options: ['A', 'B', 'C'] }] }
   daily.records[2].extra = { x1: '집중 좋음' }
   renderPage()
 
-  const first = await screen.findByRole('combobox', { name: '학생1 수업태도' })
-  expect([...(first as HTMLSelectElement).options].map((option) => option.value)).toEqual(['', 'A', 'B', 'C'])
-  expect(screen.getByRole('combobox', { name: '학생3 수업태도' })).toHaveValue('집중 좋음')
+  const first = within(await screen.findByRole('group', { name: '학생1 수업태도' }))
+  expect(first.getAllByRole('button').map((button) => button.textContent)).toEqual(['A', 'B', 'C'])
+  expect(first.getAllByRole('button').every((button) => button.getAttribute('aria-pressed') === 'false')).toBe(true)
+  const third = within(screen.getByRole('group', { name: '학생3 수업태도' }))
+  expect(third.getByRole('button', { name: '집중 좋음' })).toHaveAttribute('aria-pressed', 'true')
 
-  await userEvent.selectOptions(first, 'B')
+  await userEvent.click(first.getByRole('button', { name: 'B' }))
+  expect(first.getByRole('button', { name: 'B' })).toHaveAttribute('aria-pressed', 'true')
   await userEvent.click(screen.getByRole('button', { name: '표 저장' }))
 
   expect(calls).toEqual([
@@ -337,18 +340,35 @@ it('picks a choice field from a dropdown and keeps an old value outside the opti
   ])
 })
 
-// DCR-030 / AC-54 ⑧: 출석 학생의 빈 선택형 칸은 첫 선택지로 보이고 빈칸이 없다. 미확인·결석은 빈칸
-it('shows the first option for attending students and keeps blanks for the others', async () => {
+// DCR-030·031 / AC-54 ⑧: 출석 학생은 첫 선택지가 눌린 채 시작하고 풀리지 않는다. 미확인은 다시 누르면 풀린다
+it('starts attending students on the first option and lets the others clear it', async () => {
   daily.fields = { recheck: false, extra: [{ id: 'x1', label: '수업태도', options: ['A', 'B', 'C'] }] }
   daily.records[0].attendance_status = 'late'
   renderPage()
 
-  const late = await screen.findByRole('combobox', { name: '학생1 수업태도' })
-  expect(late).toHaveValue('A')
-  expect([...(late as HTMLSelectElement).options].map((option) => option.value)).toEqual(['A', 'B', 'C'])
-  const unchecked = screen.getByRole('combobox', { name: '학생2 수업태도' })
-  expect(unchecked).toHaveValue('')
-  expect([...(unchecked as HTMLSelectElement).options].map((option) => option.value)).toEqual(['', 'A', 'B', 'C'])
+  const late = within(await screen.findByRole('group', { name: '학생1 수업태도' }))
+  expect(late.getByRole('button', { name: 'A' })).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.click(late.getByRole('button', { name: 'A' }))
+  expect(late.getByRole('button', { name: 'A' })).toHaveAttribute('aria-pressed', 'true')
+
+  const unchecked = within(screen.getByRole('group', { name: '학생2 수업태도' }))
+  await userEvent.click(unchecked.getByRole('button', { name: 'C' }))
+  expect(unchecked.getByRole('button', { name: 'C' })).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.click(unchecked.getByRole('button', { name: 'C' }))
+  expect(unchecked.getByRole('button', { name: 'C' })).toHaveAttribute('aria-pressed', 'false')
+})
+
+// DCR-031 / AC-54 ⑨: 학원이 고른 과제피드백 등급만 버튼으로. 고르기 전에 저장된 등급은 눌린 버튼으로 남는다
+it('shows only the campus homework grades and keeps a stored grade outside them', async () => {
+  daily.fields = { recheck: false, extra: [], grades: ['A', 'B', 'F'] }
+  daily.records[1].homework_grade = 'C'
+  renderPage()
+
+  const first = within(await screen.findByRole('group', { name: '학생1 과제피드백' }))
+  expect(first.getAllByRole('button').map((button) => button.textContent)).toEqual(['A', 'B', 'F'])
+  const second = within(screen.getByRole('group', { name: '학생2 과제피드백' }))
+  expect(second.getAllByRole('button').map((button) => button.textContent)).toEqual(['A', 'B', 'F', 'C'])
+  expect(second.getByRole('button', { name: 'C' })).toHaveAttribute('aria-pressed', 'true')
 })
 
 // AC-54 ①: 설정이 없는 학원은 열이 그대로다

@@ -43,7 +43,7 @@ GRADE_PATTERN = "^(%s)$" % "|".join(re.escape(grade) for grade in HOMEWORK_GRADE
 FIELDS_KEY = "daily.fields"
 EXTRA_LIMIT = 5
 EXTRA_VALUE_MAX = 100
-OPTION_LIMIT = 10
+OPTION_LIMIT = 3
 
 
 class ExtraField(BaseModel):
@@ -58,6 +58,8 @@ class DailyFields(BaseModel):
 
     recheck: bool = True
     extra: list[ExtraField] = Field(default_factory=list)
+    # 과제피드백에 보일 등급 — 고정 등급 중 학원이 고른 것(DCR-031). 재검사·완수율 기준은 그대로다
+    grades: list[str] = Field(default_factory=lambda: list(HOMEWORK_GRADE))
 
 
 class ExtraFieldIn(BaseModel):
@@ -86,6 +88,14 @@ class ExtraFieldIn(BaseModel):
 class DailyFieldsIn(BaseModel):
     recheck: bool = True
     extra: list[ExtraFieldIn] = Field(default_factory=list, max_length=EXTRA_LIMIT)
+    grades: list[str] = Field(default_factory=lambda: list(HOMEWORK_GRADE))
+
+    @field_validator("grades")
+    @classmethod
+    def grades_are_known(cls, value: list[str]) -> list[str]:
+        if not value or len(set(value)) != len(value) or set(value) - set(HOMEWORK_GRADE):
+            raise ValueError("과제피드백 등급을 한 개 이상, 정해진 등급에서 고르세요.")
+        return sorted(value, key=HOMEWORK_GRADE.index)
 
     @model_validator(mode="after")
     def labels_are_unique(self) -> "DailyFieldsIn":
@@ -486,7 +496,8 @@ async def save_records(
     enrolled = {
         student.id for student in await _enrolled_students(session, row.class_id, row.session_date)
     }
-    known = {item.id: item.options for item in (await load_daily_fields(session, scope.campus_id)).extra}
+    daily_fields = await load_daily_fields(session, scope.campus_id)
+    known = {item.id: item.options for item in daily_fields.extra}
 
     for item in payload.records:
         if item.student_id not in enrolled:
@@ -497,6 +508,8 @@ async def save_records(
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "없는 항목입니다.")
         if any(value and known[key] and value not in known[key] for key, value in extra.items()):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "선택지에 없는 값입니다.")
+        if fields.get("homework_grade") and fields["homework_grade"] not in daily_fields.grades:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "이 학원에서 쓰지 않는 등급입니다.")
         if row.attendance_confirmed_at is not None and (
             {"attendance_status", "attendance_reason"} & fields.keys()
         ):
@@ -743,7 +756,7 @@ async def write_daily_fields(payload: DailyFieldsIn, scope: CurrentScope, sessio
         else:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "없는 항목입니다.")
         extra.append(ExtraField(id=item_id, label=item.label, options=item.options))
-    fields = DailyFields(recheck=payload.recheck, extra=extra)
+    fields = DailyFields(recheck=payload.recheck, extra=extra, grades=payload.grades)
     value = json.dumps({**fields.model_dump(), "next_id": next_id}, ensure_ascii=False)
     if row is None:
         session.add(IntegrationSetting(campus_id=scope.campus_id, key=FIELDS_KEY, value_encrypted=value))
