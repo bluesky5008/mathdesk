@@ -3,9 +3,9 @@
 > 문서 유형: `design`
 > 작업 ID: `20260922-mathdesk-baseline`
 > 상태: `approved`
-> 기준선: `v32`
+> 기준선: `v33`
 > 작성일: `2026-09-22`
-> 최종 갱신: `2026-11-29`
+> 최종 갱신: `2026-11-30`
 > 관련 문서: [REQ-mathdesk: 요구사항](./requirements.md), [결정 등록부](./decisions.md), [SPEC-mathdesk-outline: 구현 아웃라인](./SPEC-mathdesk-outline.md)
 
 ## 요약
@@ -126,6 +126,7 @@
 | DES-23 | 테스트 운영 서빙 | 웹 정적 빌드를 API가 SPA fallback으로 서빙하고, `Secure` 쿠키와 노출 표면 축소를 설정으로 제어한다. 외부 경로는 cloudflared 터널 하나다 |
 | DES-26 | 포털 조회 서비스 | 학생·학부모 포털 전용 REST(`/api/portal/*`). 기존 이력·통계·메시지 렌더의 내부 함수를 재사용하되 응답 모델을 포털 전용으로 좁혀 다른 학생·연락처 정보를 담지 않는다. 상세는 [DES-26 상세](#des-26-상세) ([DCR-024](./work/20260922-mathdesk-baseline/DCR-024-학생-학부모-포털.md)) |
 | DES-27 | 일일 기록 항목 구성 | 학원별 설정 `integration_setting["daily.fields"]` = `{recheck, extra: [{id, label, options}], grades, next_id}`(없으면 재검사 켬·추가 항목 없음). 항목 id는 서버가 `x<일련번호>`로 발급하고 재사용하지 않는다. 값은 `student_daily_record.extra`(JSONB `{id: 값}`, 빈 값은 키 삭제). `GET/PUT /api/settings/daily-fields`(읽기 직원 전원, 쓰기 원장). 표시 규칙은 `daily.load_daily_fields` 한 곳에서 읽어 일일 응답(`fields`, 행의 `extra`)·이력 이미지·포털(`recheck` null, `extra: [{label, value}]`)·문자 문맥(`extra`)·대시보드(`recheck_targets` null)에 적용한다. `options`(선택지, 없으면 텍스트 항목)가 있는 항목은 표 일괄 저장에서 빈 값이나 선택지 중 하나만 받고(그 밖은 422), 웹 일일 입력은 드롭다운(목록에 없는 기존 값 포함)으로 그린다. 표 저장 때 출결이 `ATTENDING`인 기록의 빈 선택형 항목은 `options[0]`으로 채우고, 웹은 선택형 항목을 `Toggle` 버튼 묶음(선택지 최대 3개)으로 그리고 출석 행에서는 첫 선택지가 눌린 채 풀리지 않는다. `grades`(과제피드백 등급, `HOMEWORK_GRADE`의 부분집합·1개 이상·고정 순서, 기본 전부)는 표 일괄 저장에서 `homework_grade`를 검증하고(밖이면 422) 웹 과제피드백 버튼을 정한다. 목록 밖의 저장된 값은 눌린 버튼으로 함께 보인다([DCR-031](./work/20260922-mathdesk-baseline/DCR-031-선택형-항목의-버튼-입력.md))([DCR-030](./work/20260922-mathdesk-baseline/DCR-030-선택형-항목의-기본값.md))([DCR-029](./work/20260922-mathdesk-baseline/DCR-029-추가-항목의-선택형.md)). 재검사 저장 API는 숨김과 무관하게 동작한다([DCR-028](./work/20260922-mathdesk-baseline/DCR-028-일일-기록-항목의-학원별-구성.md), [ADR-017](./work/20260922-mathdesk-baseline/ADR-017-학원별-화면-차이는-학원-설정으로.md)) | FR-50, FR-12, FR-18, FR-45, FR-49 |
+| DES-28 | 공지 발송 | `notices.py`. 공지 `notice`(campus·author·scope `class`/`campus`/`custom`·detail JSONB — 반·학생·직접 번호와 발송 시점 받는 사람 목록·kinds·body·task_id)를 보관하고, 받는 사람별 결과는 `message_log`(`notice_id`, `recipient_type`에 `direct`)에 남긴다. 받는 사람 계산 `_plan`(범위 → 재원·권한 필터 → 학생/학부모 번호 → 숫자 기준 중복 제거 → 직접 번호)을 미리보기와 발송이 함께 쓴다. REST `POST /api/notices/preview`, `POST /api/notices`(공지 생성 + 작업 `notice_send`), `GET /api/notices`(강사는 자기·담당 반 공지), `GET /api/notices/{id}`(번호별 최신 결과), `POST /api/notices/{id}/retry`(실패 번호만 새 작업). 작업은 `{이름}`이 없으면 같은 문구를 500명씩 묶어, 있으면 받는 사람마다 보내고 재개 시 이 작업 뒤 기록이 생긴 번호는 건너뛴다. 웹은 `MessagesLayout`(수업 리포트 `/messages`·공지 문자 `/messages/notice` 탭)과 `NoticePage`. 포털 문자 목록은 학생 기준 기록이라 공지도 그대로 포함된다([DCR-032](./work/20260922-mathdesk-baseline/DCR-032-공지-문자-발송.md)) | FR-51, FR-49 |
 
 #### DES-03 상세
 
@@ -577,6 +578,8 @@ ADR로 분리하지 않은 설계 판단
 
 기준선 `v32` (2026-11-29): [DCR-031](./work/20260922-mathdesk-baseline/DCR-031-선택형-항목의-버튼-입력.md) 승인으로 설정에 `grades`가 더해지고 선택지 한도가 3개로 줄었으며 선택형 입력이 버튼이 되었다. 마이그레이션 없음.
 
+기준선 `v33` (2026-11-30): [DCR-032](./work/20260922-mathdesk-baseline/DCR-032-공지-문자-발송.md) 승인으로 DES-28(공지 발송)이 신설되었다. `notice` 표와 `message_log.notice_id`가 추가되고(마이그레이션 `b3d5f7a9c1e2`) `recipient_type`에 `direct`가 더해졌다(문자열 열이라 DB 제약 변경 없음).
+
 기준선 `v27` (2026-10-11): [DCR-026](./work/20260922-mathdesk-baseline/DCR-026-형제-연결-확인과-같은-학부모-번호-안내.md) 승인으로 DES-26 상세 발급 계약에 `confirm_link`·`existing`이, 학생 응답에 `guardian_phone_shared_with`가 더해졌다.
 
 기준선 `v18` (2026-10-11): [DCR-017](./work/20260922-mathdesk-baseline/DCR-017-학생별-코멘트와-문자-공통-개별-구조.md) 재승인으로 `student_daily_record.comment`가 추가되고(마이그레이션 1건) 일일 기록 입출력에 `comment`가 더해졌으며(하위 호환), 메시지 렌더러가 공통 → 개별 순서로 바뀌고 강사 첨언·학생 코멘트가 본문·리포트 카드·알림톡 변수(`teacher_note`·`student_comment`)에 들어갔다. 리포트 카드의 요약 우선 레이아웃(ADR-011)은 그대로다.
@@ -633,6 +636,7 @@ ADR로 분리하지 않은 설계 판단
 | 2026-11-26 | DES-27 보강 — 추가 항목 `options`(선택형·드롭다운), 저장 시 선택지 검증 | [DCR-029](./work/20260922-mathdesk-baseline/DCR-029-추가-항목의-선택형.md) | v29 → v30 | Claude / 사용자 |
 | 2026-11-29 | DES-27 보강 — 출석 학생의 빈 선택형 항목을 첫 선택지로 채움 | [DCR-030](./work/20260922-mathdesk-baseline/DCR-030-선택형-항목의-기본값.md) | v30 → v31 | Claude / 사용자 |
 | 2026-11-29 | DES-27 보강 — `grades`(과제피드백 등급 학원별), 선택지 3개, 선택형 버튼 입력 | [DCR-031](./work/20260922-mathdesk-baseline/DCR-031-선택형-항목의-버튼-입력.md) | v31 → v32 | Claude / 사용자 |
+| 2026-11-30 | DES-28 공지 발송 신설 — `notice` 표, `message_log.notice_id`, `/api/notices` REST, 알림문자 하위 탭 | [DCR-032](./work/20260922-mathdesk-baseline/DCR-032-공지-문자-발송.md) | v32 → v33 | Claude / 사용자 |
 | 2026-09-24 | `class_minutes` 기본값 120 → 240 | [DCR-010](./work/20260922-mathdesk-baseline/DCR-010-수업-길이-4시간.md) | approved 유지, 기준선 v10 → v11 | Claude / 사용자 |
 | 2026-09-24 | 비밀번호 변경·재설정 REST 2개, `app_user.must_change_password`, 변경 강제 규칙 | [DCR-009](./work/20260922-mathdesk-baseline/DCR-009-비밀번호-변경과-재설정.md) | approved 유지, 기준선 v9 → v10 | Claude / 사용자 |
 | 2026-09-24 | 주간 시간표 REST 2개와 수업 길이 설정 키 신설 | [DCR-008](./work/20260922-mathdesk-baseline/DCR-008-주간-시간표.md) | approved 유지, 기준선 v8 → v9 | Claude / 사용자 |
